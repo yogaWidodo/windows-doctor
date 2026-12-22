@@ -1,0 +1,143 @@
+[CmdletBinding()]
+param(
+    [switch]$SkipLiveRuns,
+    [string[]]$ForbiddenPatterns = @()
+)
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$failures = New-Object System.Collections.ArrayList
+$passed = 0
+
+function Add-Pass {
+    param([string]$Label)
+    $script:passed++
+    Write-Output ("[PASS] {0}" -f $Label)
+}
+
+function Add-Fail {
+    param([string]$Label, [string]$Reason)
+    [void]$script:failures.Add([PSCustomObject]@{ Test = $Label; Reason = $Reason })
+    Write-Output ("[FAIL] {0}: {1}" -f $Label, $Reason)
+}
+
+# 1. PowerShell 5.1 AST parse + pure ASCII check for every .ps1 file
+$psFiles = @(Get-ChildItem -LiteralPath $repoRoot -Recurse -File -Filter '*.ps1' | Where-Object { $_.FullName -notmatch '\\\.git\\' })
+if ($psFiles.Count -eq 0) {
+    Add-Fail -Label 'PS1 discovery' -Reason 'No .ps1 files found.'
+} else {
+    foreach ($f in $psFiles) {
+        $rel = $f.FullName.Substring($repoRoot.Length).TrimStart('\')
+        $tokens = $null
+        $parseErrors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$parseErrors)
+        if ($parseErrors -and @($parseErrors).Count -gt 0) {
+            $errMsg = (@($parseErrors) | ForEach-Object { "L$($_.Extent.StartLineNumber): $($_.Message)" }) -join '; '
+            Add-Fail -Label ("AST {0}" -f $rel) -Reason $errMsg
+        } else {
+            Add-Pass -Label ("AST {0}" -f $rel)
+        }
+
+        $rawBytes = [System.IO.File]::ReadAllBytes($f.FullName)
+        $nonAscii = 0
+        foreach ($b in $rawBytes) {
+            if ($b -gt 127) { $nonAscii++ }
+        }
+        if ($nonAscii -gt 0) {
+            Add-Fail -Label ("ASCII {0}" -f $rel) -Reason ("Found {0} non-ASCII byte(s)." -f $nonAscii)
+        } else {
+            Add-Pass -Label ("ASCII {0}" -f $rel)
+        }
+    }
+}
+
+# 2. SKILL.md YAML frontmatter check
+$skillDirs = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'skills') -Directory)
+foreach ($sd in $skillDirs) {
+    $skillFile = Join-Path $sd.FullName 'SKILL.md'
+    if (-not (Test-Path -LiteralPath $skillFile)) {
+        Add-Fail -Label ("SKILL.md {0}" -f $sd.Name) -Reason 'Missing SKILL.md'
+        continue
+    }
+    $text = Get-Content -LiteralPath $skillFile -Raw
+    if ($text -match '(?s)^---\r?\n(.+?)\r?\n---') {
+        $fm = $Matches[1]
+        $hasName = ($fm -match '(?m)^name:\s*\S+')
+        $hasDesc = ($fm -match '(?m)^description:\s*\S+')
+        if ($hasName -and $hasDesc) {
+            Add-Pass -Label ("Frontmatter skills/{0}/SKILL.md" -f $sd.Name)
+        } else {
+            Add-Fail -Label ("Frontmatter skills/{0}/SKILL.md" -f $sd.Name) -Reason 'Missing name or description in YAML frontmatter.'
+        }
+    } else {
+        Add-Fail -Label ("Frontmatter skills/{0}/SKILL.md" -f $sd.Name) -Reason 'File does not start with --- YAML frontmatter.'
+    }
+}
+
+# 3. Personal path leak scan across repo files
+$allTextFiles = @(Get-ChildItem -LiteralPath $repoRoot -Recurse -File | Where-Object {
+    $_.FullName -notmatch '\\\.git\\' -and $_.Extension -match '^\.(ps1|md|json|gitignore)$'
+})
+$hardcodedUserHits = New-Object System.Collections.ArrayList
+foreach ($tf in $allTextFiles) {
+    $rel = $tf.FullName.Substring($repoRoot.Length).TrimStart('\')
+    $content = Get-Content -LiteralPath $tf.FullName -Raw
+    if ($content -match 'C:\\Users\\(?!(<|Public|Default|yourname|\$))([A-Za-z0-9._-]+)') {
+        [void]$hardcodedUserHits.Add(("{0} ({1})" -f $rel, $Matches[0]))
+    }
+    foreach ($fp in @($ForbiddenPatterns)) {
+        if ($fp -and $content -match [regex]::Escape($fp)) {
+            [void]$hardcodedUserHits.Add(("{0} (matched forbidden pattern)" -f $rel))
+        }
+    }
+}
+if ($hardcodedUserHits.Count -gt 0) {
+    Add-Fail -Label 'Personal data scan' -Reason ($hardcodedUserHits -join '; ')
+} else {
+    Add-Pass -Label 'Personal data scan (no hardcoded user paths)'
+}
+
+# 4. Live read-only / dry-run script execution checks
+if (-not $SkipLiveRuns) {
+    $runs = @(
+        @{ Name = 'Invoke-SystemTriage.ps1';     Rel = 'skills\windows-doctor\scripts\Invoke-SystemTriage.ps1';       Args = @('-Json');                                                      ExpectDryRun = $false },
+        @{ Name = 'Measure-DiskFootprint.ps1';   Rel = 'skills\windows-cleanup\scripts\Measure-DiskFootprint.ps1';    Args = @('-Json');                                                      ExpectDryRun = $false },
+        @{ Name = 'Clear-SafeCaches.ps1';        Rel = 'skills\windows-cleanup\scripts\Clear-SafeCaches.ps1';         Args = @('-Json');                                                      ExpectDryRun = $true },
+        @{ Name = 'Get-StartupAudit.ps1';        Rel = 'skills\windows-tune\scripts\Get-StartupAudit.ps1';            Args = @('-Json');                                                      ExpectDryRun = $false },
+        @{ Name = 'Set-StartupItem.ps1';         Rel = 'skills\windows-tune\scripts\Set-StartupItem.ps1';             Args = @('-Name', 'SmokeTestDummy', '-Action', 'Disable', '-Json');     ExpectDryRun = $true },
+        @{ Name = 'Invoke-SystemTuneCheck.ps1';  Rel = 'skills\windows-tune\scripts\Invoke-SystemTuneCheck.ps1';      Args = @('-Json');                                                      ExpectDryRun = $false },
+        @{ Name = 'Get-DisplayDiag.ps1';         Rel = 'skills\windows-gpu-recovery\scripts\Get-DisplayDiag.ps1';     Args = @('-Json');                                                      ExpectDryRun = $false },
+        @{ Name = 'Invoke-HostSecurityAudit.ps1';Rel = 'skills\windows-security\scripts\Invoke-HostSecurityAudit.ps1';Args = @('-Json');                                                      ExpectDryRun = $false }
+    )
+
+    foreach ($r in $runs) {
+        $scriptPath = Join-Path $repoRoot $r.Rel
+        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $scriptPath) + $r.Args
+        $rawOut = & powershell.exe @argList 2>&1
+        $exitCode = $LASTEXITCODE
+        $outText = ($rawOut | ForEach-Object { $_.ToString() }) -join "`n"
+        if ($exitCode -ne 0) {
+            Add-Fail -Label ("Run {0}" -f $r.Name) -Reason ("Exit code {0}: {1}" -f $exitCode, $outText.Substring(0, [math]::Min(200, $outText.Length)))
+            continue
+        }
+        try {
+            $parsed = $outText | ConvertFrom-Json
+            if ($r.ExpectDryRun) {
+                if ($parsed.DryRun -ne $true) {
+                    Add-Fail -Label ("Run {0}" -f $r.Name) -Reason 'Expected DryRun=true by default.'
+                    continue
+                }
+            }
+            Add-Pass -Label ("Run {0} (valid JSON)" -f $r.Name)
+        } catch {
+            Add-Fail -Label ("Run {0}" -f $r.Name) -Reason ("Invalid JSON output: {0}" -f $_.Exception.Message)
+        }
+    }
+}
+
+Write-Output ''
+Write-Output ("=== SMOKE TEST SUMMARY: {0} passed, {1} failed ===" -f $passed, $failures.Count)
+if ($failures.Count -gt 0) {
+    exit 1
+}
+exit 0
