@@ -8,14 +8,24 @@ description: >-
 license: MIT
 ---
 
-# Windows Doctor (System Triage)
+# Windows Doctor (System Triage & Personalized Consultation)
 
-Run a single read-only diagnostic pass first so every recommendation is backed by live Windows telemetry rather than guesses.
+Observe the actual patient first so every prescription (`Rx`) is tied to live Windows telemetry and baseline history — never generic boilerplate advice.
 
-## Step 1: Run Triage
+## Personalized Doctor Workflow
+
+1. **Observe the Patient:** Run `Invoke-SystemTriage.ps1` for a full snapshot, `Watch-PatientSymptoms.ps1` for intermittent lag/stutter/fan spikes over time, or `windows-battery`'s `Get-BatteryDiag.ps1` for fast battery drain.
+2. **Check Patient History:** `Watch-PatientSymptoms.ps1` automatically compares current vitals against `%USERPROFILE%\.windows-doctor\baseline.json` (`BaselineDiff`).
+3. **Write Personalized `Rx` Receipt & Visual HTML Chart:** Run `New-HealthReportHtml.ps1 -Symptom "<user's complaint>" -Open` to generate an offline, printable HTML Patient Chart with inline SVG timelines, itemized Health Score, verified healthy checks, and 1-click Copy commands.
+4. **Treat With Consent:** Preview Dry-Run first, then apply with `-Execute` or batch allowlisted Admin tasks through `Invoke-AdminTasks.ps1` (1-click native Windows UAC).
+5. **Verify & Save Healthy Baseline:** After fixes, run `Watch-PatientSymptoms.ps1 -SaveBaseline` so future visits detect regressions early.
+
+## Step 1: Run Triage / Observe
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\Invoke-SystemTriage.ps1" -Json
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\Watch-PatientSymptoms.ps1" -DurationSeconds 12 -IntervalSeconds 3 -Symptom lag-spikes -Json
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\New-HealthReportHtml.ps1" -Symptom "Describe complaint" -Open
 ```
 
 * Remove `-Json` for human-readable tables.
@@ -30,6 +40,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\Inv
 | `RAM >= 75%`, `HardFaultsSec >= 1000`, high `MemCompressionMB` | Too many apps/browsers/startup daemons or uncapped WSL2 | `windows-tune` |
 | `UptimeDays >= 7` or `PendingReboot` flags `True` | Kernel/driver updates stuck behind Fast Startup | Full **Restart** (`Start -> Power -> Restart`, not Shut down) |
 | `FirmwareThrottleId37 > 0` or high GPU temp | Thermal/dust throttling, Balanced/battery limits, or standby state | `windows-tune` (thermals & power) |
+| Fast battery drain, warm-bag sleep, high discharge W | dGPU awake on battery, high Hz unplugged, Modern Standby wake locks | `windows-battery` |
 | `DisplayTdrId4101 > 0`, `ErrorCode != 0`, or post-update black screen | GPU driver collision, interrupted PnP, or TDR reset | `windows-gpu-recovery` |
 | Unexpected listeners, crashes, or user asks for virus/security check | Potential malware or unwanted persistence | `windows-security` |
 
@@ -48,7 +59,7 @@ When a fix genuinely requires Administrator rights, do **not** make the user man
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\Invoke-AdminTasks.ps1" -TasksFile "<manifest.json>" -Json
    ```
 2. After the user approves the exact actions, re-run with `-Execute`. If non-elevated, it triggers **one** native Windows UAC **"Yes / No"** dialog (`Start-Process -Verb RunAs -Wait`) and returns the JSON results directly.
-3. Allowed task types only (no arbitrary shell injection): `GetDefenderExclusions`, `CleanHostsDomains`, `DisableService`, `UninstallMsi`, `RemoveDriverInf`, `RemoveAdminPaths`, `ClearWindowsTemp`.
+3. Allowed task types only (no arbitrary shell injection): `GetDefenderExclusions`, `GetPowerRequests`, `CleanHostsDomains`, `DisableService`, `UninstallMsi`, `RemoveDriverInf`, `RemoveAdminPaths`, `ClearWindowsTemp`.
 4. If the user cancels UAC (`OverallStatus: "UacCancelled"`), display the returned `FallbackHint` cleanly instead of retrying.
 
 ## Step 5: Verify Before vs After

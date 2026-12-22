@@ -5,7 +5,7 @@
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue?logo=powershell)](https://learn.microsoft.com/powershell/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
-An open-source pack of **5 agent skills and 9 zero-dependency PowerShell 5.1+ tools** to **clean Windows C: drive caches safely**, **fix slow/laggy Windows 10/11 PCs**, **tune startup apps, gaming, and WSL2 memory**, **recover black screens after GPU driver updates**, and **audit Windows host security**.
+An open-source pack of **6 agent skills and 12 zero-dependency PowerShell 5.1+ tools** to **observe live symptoms**, **diagnose battery drain & slow Windows 10/11 PCs**, **generate personalized `Rx` HTML patient charts**, **clean C: drive caches safely**, **tune startup apps, gaming, and WSL2 memory**, **recover black screens after GPU driver updates**, and **audit Windows host security**.
 
 Designed for **Windows PowerShell 5.1+** and **PowerShell 7+** — no third-party modules, no telemetry, no blind "debloater" registry hacks, and **read-only / dry-run by default**.
 
@@ -17,13 +17,25 @@ Designed for **Windows PowerShell 5.1+** and **PowerShell 7+** — no third-part
 
 | Skill | Purpose | Included PowerShell Tool(s) | Default Mode |
 | :--- | :--- | :--- | :--- |
-| **`windows-doctor`** | Full-system triage (OS/uptime, CPU, power/battery wear, RAM/paging, SSD health, true `PerfProc` CPU/IO hogs, GPU temps, 7-day events) + single-prompt UAC elevation bridge | `scripts/Invoke-SystemTriage.ps1`<br>`scripts/Invoke-AdminTasks.ps1` | Read-only<br>Dry-run (`-Execute` -> 1 UAC prompt) |
+| **`windows-doctor`** | Full-system triage, live time-series symptom observer + local baseline chart, personalized `Rx` HTML dashboard, and single-prompt UAC elevation bridge | `scripts/Invoke-SystemTriage.ps1`<br>`scripts/Watch-PatientSymptoms.ps1`<br>`scripts/New-HealthReportHtml.ps1`<br>`scripts/Invoke-AdminTasks.ps1` | Read-only<br>Read-only (writes local history)<br>Read-only (writes HTML)<br>Dry-run (`-Execute` -> 1 UAC prompt) |
+| **`windows-battery`** | Fast battery drain doctor: wear %, cycles, live discharge W, dGPU/MUX drain on battery, high refresh rate check, sampled energy hogs, Modern Standby (`S0`) wake history | `scripts/Get-BatteryDiag.ps1` | Read-only |
 | **`windows-cleanup`** | Fast `robocopy` storage analyzer and 3-tier cache cleaner (dev, shader, browser, old IDE versions) | `scripts/Measure-DiskFootprint.ps1`<br>`scripts/Clear-SafeCaches.ps1` | Read-only<br>Dry-run (`-Execute` to delete) |
 | **`windows-tune`** | Startup audit (joins `StartupApproved` flags + detects orphans), reversible toggling, and 5-pillar tuning check (power, refresh rate, gaming, WSL2 RAM cap, browsers) | `scripts/Get-StartupAudit.ps1`<br>`scripts/Set-StartupItem.ps1`<br>`scripts/Invoke-SystemTuneCheck.ps1` | Read-only<br>Dry-run (`-Execute` to apply)<br>Read-only |
 | **`windows-gpu-recovery`** | Black-screen & driver-collision diagnostics across `Win32_VideoController`, phantom MUX devices, `pnputil`, `setupapi.dev.log`, TDR `4101`, and crash dumps | `scripts/Get-DisplayDiag.ps1`<br>`references/mux-and-driver-recovery.md` | Read-only |
 | **`windows-security`** | Defensive host audit: Defender status/history, Firewall/UAC/proxy, `hosts` integrity, user-path Authenticode signatures, persistence sweep, WMI consumers, and listening ports | `scripts/Invoke-HostSecurityAudit.ps1` | Read-only |
 
 Every script accepts `-Json` for machine-readable output (`ConvertTo-Json -Depth 6`) and human-readable formatted tables by default.
+
+---
+
+## Personalized Doctor Workflow
+
+Instead of handing out generic checklists, `windows-doctor` behaves like a real diagnostic checkup:
+
+1. **Observe:** `Watch-PatientSymptoms.ps1` samples CPU, disk queue, RAM, hard faults/s, GPU temp/watts, and battery discharge watts over time to catch intermittent spikes.
+2. **Track History:** Stores lightweight local snapshots in `%USERPROFILE%\.windows-doctor\` (outside any repo) so future checkups show `BaselineDiff` deltas (`C:` free GB, RAM used, battery wear %, enabled startup count).
+3. **Prescribe (`Rx` Receipt) & Visualize:** `New-HealthReportHtml.ps1 -Symptom "Your complaint" -Open` builds a self-contained, offline, printable **HTML Patient Chart** with an itemized Health Score (`0-100`), inline SVG sparklines, verified healthy checks, and patient-specific `Rx` cards with 1-click Copy commands.
+4. **Treat Safely:** Dry-run preview first, `-Execute` only after confirmation, and one native Windows UAC dialog (`Invoke-AdminTasks.ps1`) when Admin rights are needed.
 
 ---
 
@@ -76,6 +88,9 @@ Run `windows-doctor` (`Invoke-SystemTriage.ps1`). Unlike `Get-Process`, it queri
 ### How do I fix a black screen after updating Intel or AMD graphics drivers on a laptop?
 Run `windows-gpu-recovery` (`Get-DisplayDiag.ps1`). On dual-GPU MUX-switch laptops, generic driver updaters often collide with Windows Update (`0x8024200B`) or get interrupted during shutdown (`setupapi.dev.log` `0xE0000223`). Switch BIOS to Discrete mode, remove duplicate `oemXX.inf` packages via `Invoke-AdminTasks.ps1` (`RemoveDriverInf`), return to Hybrid mode, and install the OEM-validated iGPU driver.
 
+### Why is my Windows laptop battery draining so fast?
+Run `windows-battery` (`Get-BatteryDiag.ps1`). It measures live discharge wattage (W), battery wear %, cycle count, whether a discrete GPU or Discrete-only MUX mode is preventing idle sleep, high refresh rates (`>= 120 Hz`) unplugged, sampled background CPU hogs, and Modern Standby (`S0`) wake transitions. Use `Invoke-AdminTasks.ps1` with `GetPowerRequests` to inspect `powercfg /requests` wake locks via one native Windows UAC prompt.
+
 ### How do I check for malware, suspicious ports, or Defender exclusions on Windows?
 Run `windows-security` (`Invoke-HostSecurityAudit.ps1`) for a read-only audit covering Defender status, threat history, Firewall/UAC/proxy, `hosts` integrity, Authenticode signatures on processes in `AppData`/`Temp`/`ProgramData`, persistence entries, WMI consumers, and non-loopback TCP listeners. Use `Invoke-AdminTasks.ps1` with `GetDefenderExclusions` to inspect exclusions via one native Windows UAC prompt.
 
@@ -89,7 +104,7 @@ Run `windows-security` (`Invoke-HostSecurityAudit.ps1`) for a read-only audit co
    * **Tier 1 (`Tier1_SafeCache`):** Pure rebuildable caches (`npm`, `yarn`, `pnpm`, `pip`, `uv`, `NuGet`, `.gradle\caches`, `go-build`, `CrashDumps`, unlocked `Temp`, `WER`, `NVIDIA`/`AMD` shader caches, browser `Cache`/`Code Cache`/`GPUCache`). Browser logins, cookies, bookmarks, history, and extensions are always preserved.
    * **Tier 2 (`Tier2_ConfirmFirst`):** Old `AndroidStudio*` / `JetBrains\*` caches (keeps newest), browser `Service Worker\CacheStorage` & `OptGuideOnDeviceModel`, `DriveFS\*\content_cache` (blocked if running), Docker `docker_data.vhdx`, `Downloads`, `Recycle Bin`, `hiberfil.sys`, `C:\Windows.old`. `Downloads` and `docker_data.vhdx` are intentionally refused from bulk deletion.
    * **Tier 3 (`Tier3_ProtectedInfo`):** Never deleted (`protectedPaths`, `OneDrive*`, `.cache\codebase-memory-mcp`, `.ollama`, `.cache\huggingface`).
-4. **No UAC bypasses (One-Click Native UAC Bridge):** Actions requiring Administrator rights (`GetDefenderExclusions`, `CleanHostsDomains`, `DisableService`, `UninstallMsi`, `RemoveDriverInf`, `RemoveAdminPaths`, `ClearWindowsTemp`) run through `Invoke-AdminTasks.ps1` using a **strict 7-task allowlist** (no arbitrary shell injection) and hard blocklists on critical OS services, inbox drivers, and system roots. It previews in dry-run mode first, triggers **one** native Windows UAC **"Yes / No"** dialog (`-Verb RunAs`) on `-Execute`, backs up `hosts` to `hosts.<timestamp>.bak`, and falls back gracefully if UAC is declined.
+4. **No UAC bypasses (One-Click Native UAC Bridge):** Actions requiring Administrator rights (`GetDefenderExclusions`, `GetPowerRequests`, `CleanHostsDomains`, `DisableService`, `UninstallMsi`, `RemoveDriverInf`, `RemoveAdminPaths`, `ClearWindowsTemp`) run through `Invoke-AdminTasks.ps1` using a **strict 8-task allowlist** (no arbitrary shell injection) and hard blocklists on critical OS services, inbox drivers, and system roots. It previews in dry-run mode first, triggers **one** native Windows UAC **"Yes / No"** dialog (`-Verb RunAs`) on `-Execute`, backs up `hosts` to `hosts.<timestamp>.bak`, and falls back gracefully if UAC is declined.
 
 ---
 
