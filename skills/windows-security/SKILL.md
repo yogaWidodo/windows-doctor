@@ -32,7 +32,7 @@ Covers 7 defensive checks:
 
 * **Cracked software / repacks:** Flagged past detections or activation-block `hosts` entries indicate prior risk — note that third-party repacks are a common vector for info-stealers and recommend removing leftover entries/extensions.
 * **Dev tools are not malware:** Verify service binary paths before flagging port `53` (`AcrylicDNSProxySvc` = Laravel Valet), Node/Python/Docker listeners, or local DBs. Suggest binding/disabling unused dev services listening on `0.0.0.0`.
-* **Never bypass UAC:** Editing `hosts`, inspecting Defender exclusions, disabling services, or uninstalling machine-wide MSIs requires Administrator privileges. Provide one exact copy-paste **PowerShell (Run as Administrator)** script that backs up `hosts` to `hosts.bak` first, then re-verify from your side.
+* **Never bypass UAC:** Editing `hosts`, inspecting Defender exclusions, disabling services, or uninstalling machine-wide MSIs requires Administrator privileges. Batch those tasks (`GetDefenderExclusions`, `CleanHostsDomains`, `DisableService`, `UninstallMsi`, `RemoveAdminPaths`) through `windows-doctor`'s `scripts\Invoke-AdminTasks.ps1` — preview DryRun first, then run with `-Execute` so the user only clicks **Yes** once on the native Windows UAC dialog (backing up `hosts` to `hosts.<timestamp>.bak` automatically). Fall back to copy-paste Admin PowerShell only if UAC is declined (`UacCancelled`).
 * **Always remind about manual checks when non-elevated:**
   * `Windows Security -> Virus & threat protection -> Manage settings -> Exclusions`
   * Run a **Full Scan** or **Microsoft Defender Offline scan** if `LastFullScan` is empty.

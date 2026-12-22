@@ -28,7 +28,7 @@ Checks:
 ## Decision Tree
 
 * **`0xE0000223` in `setupapi.dev.log` + `WindowsUpdateClient` ID `20`:** Software collision + mid-install shutdown (not hardware failure). Follow [mux-and-driver-recovery.md](./references/mux-and-driver-recovery.md).
-* **Duplicate `oemXX.inf` packages for the same vendor:** Remove conflicting packages cleanly via Admin PowerShell (`pnputil /delete-driver oemXX.inf /uninstall /force`) before reinstalling the OEM-validated driver.
+* **Duplicate `oemXX.inf` packages for the same vendor:** Remove conflicting packages cleanly before reinstalling the OEM-validated driver. Prefer `windows-doctor`'s `scripts\Invoke-AdminTasks.ps1` with a `RemoveDriverInf` task (preview DryRun, then `-Execute` for one native Windows UAC prompt; only `oem<N>.inf` names are permitted), or provide `pnputil /delete-driver oemXX.inf /uninstall /force` as fallback if UAC is declined.
 * **No crash dumps, `ErrorCode = 0` on Discrete GPU, iGPU shows `Disconnected`:** Normal Discrete-only MUX mode; safe to run on AC while preparing a clean OEM iGPU reinstall.
 * **Repeated `Display` Event ID `4101`, `nvlddmkm`/`igfx`/`amdkmdag` crashes, or `Minidump` files:** Perform a clean driver reinstall via Safe Mode + DDU, or suspect unstable clocks/thermals/hardware if crashes persist.
 

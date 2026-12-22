@@ -39,6 +39,18 @@ Note on `CpuThreadPct`: `Win32_PerfFormattedData_PerfProc_Process` reports CPU p
 
 Scripts automatically read optional `%USERPROFILE%\.windows-doctor.json` (`protectedPaths`, `keepStartup`, `preferOemGpuDriver`). See `examples/windows-doctor.example.json` in the repo root. Never delete user files or bypass UAC.
 
-## Step 4: Verify Before vs After
+## Step 4: Handling Administrator Actions (One-Click Windows UAC)
+
+When a fix genuinely requires Administrator rights, do **not** make the user manually open Terminal (Admin) and copy-paste multi-line commands. Batch allowlisted actions into [`scripts/Invoke-AdminTasks.ps1`](./scripts/Invoke-AdminTasks.ps1):
+
+1. Preview first (default **DryRun**, never prompts UAC):
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\Invoke-AdminTasks.ps1" -TasksFile "<manifest.json>" -Json
+   ```
+2. After the user approves the exact actions, re-run with `-Execute`. If non-elevated, it triggers **one** native Windows UAC **"Yes / No"** dialog (`Start-Process -Verb RunAs -Wait`) and returns the JSON results directly.
+3. Allowed task types only (no arbitrary shell injection): `GetDefenderExclusions`, `CleanHostsDomains`, `DisableService`, `UninstallMsi`, `RemoveDriverInf`, `RemoveAdminPaths`, `ClearWindowsTemp`.
+4. If the user cancels UAC (`OverallStatus: "UacCancelled"`), display the returned `FallbackHint` cleanly instead of retrying.
+
+## Step 5: Verify Before vs After
 
 After completing fixes in sibling skills (and any restart), re-run `Invoke-SystemTriage.ps1` and present a concise **Before vs After** table (uptime, `C:` free GB/%, disk active %, CPU %, RAM %, commit MB, hard faults/s).

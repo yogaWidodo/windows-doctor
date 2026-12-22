@@ -46,4 +46,5 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\Cle
 * For **Docker**, prefer checking `docker system df` and pruning unused images/build cache (`docker system prune -af`) unless the user explicitly confirms wiping all containers, images, and volumes (`wsl --shutdown` then delete `docker_data.vhdx`).
 * For **`Downloads`**, present the `DownloadsPreview` top 15 items and only delete what the user explicitly approves.
 * Locked files are skipped cleanly without aborting the run.
+* For Admin-only cleanup (`C:\Windows\Temp` or leftover uninstalled vendor folders under `ProgramData`, `Program Files`, or `Program Files (x86)`), batch `ClearWindowsTemp` / `RemoveAdminPaths` via `windows-doctor`'s `scripts\Invoke-AdminTasks.ps1` (DryRun preview first, then `-Execute` for a single native Windows UAC prompt).
 * Aim for at least **15-20% free space** on NVMe SSDs to prevent write slowdown and `Volsnap Event ID 36` errors.

@@ -1,6 +1,6 @@
 # Windows Doctor
 
-An open-source pack of **5 agent skills and 8 zero-dependency PowerShell 5.1+ tools** for diagnosing lag, reclaiming disk space safely, tuning Windows 10/11 performance, recovering black-screen GPU driver collisions on MUX-switch laptops, and running defensive host security audits.
+An open-source pack of **5 agent skills and 9 zero-dependency PowerShell 5.1+ tools** for diagnosing lag, reclaiming disk space safely, tuning Windows 10/11 performance, recovering black-screen GPU driver collisions on MUX-switch laptops, and running defensive host security audits.
 
 Designed for **Windows PowerShell 5.1+** and **PowerShell 7+** — no third-party modules, no telemetry, no blind "debloater" registry hacks, and **read-only / dry-run by default**.
 
@@ -10,7 +10,7 @@ Designed for **Windows PowerShell 5.1+** and **PowerShell 7+** — no third-part
 
 | Skill | Purpose | Included PowerShell Tool(s) | Default Mode |
 | :--- | :--- | :--- | :--- |
-| **`windows-doctor`** | Full-system triage: OS/uptime, CPU, power/battery wear, RAM/paging, SSD health, true `PerfProc` CPU/IO hogs, GPU temps, and 7-day critical events | `scripts/Invoke-SystemTriage.ps1` | Read-only |
+| **`windows-doctor`** | Full-system triage (OS/uptime, CPU, power/battery wear, RAM/paging, SSD health, true `PerfProc` CPU/IO hogs, GPU temps, 7-day events) + single-prompt UAC elevation bridge | `scripts/Invoke-SystemTriage.ps1`<br>`scripts/Invoke-AdminTasks.ps1` | Read-only<br>Dry-run (`-Execute` -> 1 UAC prompt) |
 | **`windows-cleanup`** | Fast `robocopy` storage analyzer and 3-tier cache cleaner (dev, shader, browser, old IDE versions) | `scripts/Measure-DiskFootprint.ps1`<br>`scripts/Clear-SafeCaches.ps1` | Read-only<br>Dry-run (`-Execute` to delete) |
 | **`windows-tune`** | Startup audit (joins `StartupApproved` flags + detects orphans), reversible toggling, and 5-pillar tuning check (power, refresh rate, gaming, WSL2 RAM cap, browsers) | `scripts/Get-StartupAudit.ps1`<br>`scripts/Set-StartupItem.ps1`<br>`scripts/Invoke-SystemTuneCheck.ps1` | Read-only<br>Dry-run (`-Execute` to apply)<br>Read-only |
 | **`windows-gpu-recovery`** | Black-screen & driver-collision diagnostics across `Win32_VideoController`, phantom MUX devices, `pnputil`, `setupapi.dev.log`, TDR `4101`, and crash dumps | `scripts/Get-DisplayDiag.ps1`<br>`references/mux-and-driver-recovery.md` | Read-only |
@@ -28,7 +28,7 @@ Every script accepts `-Json` for machine-readable output (`ConvertTo-Json -Depth
    * **Tier 1 (`Tier1_SafeCache`):** Pure rebuildable caches (`npm`, `yarn`, `pnpm`, `pip`, `uv`, `NuGet`, `.gradle\caches`, `go-build`, `CrashDumps`, unlocked `Temp`, `WER`, `NVIDIA`/`AMD` shader caches, browser `Cache`/`Code Cache`/`GPUCache`). Browser logins, cookies, bookmarks, history, and extensions are always preserved.
    * **Tier 2 (`Tier2_ConfirmFirst`):** Old `AndroidStudio*` / `JetBrains\*` caches (keeps newest), browser `Service Worker\CacheStorage` & `OptGuideOnDeviceModel`, `DriveFS\*\content_cache` (blocked if running), Docker `docker_data.vhdx`, `Downloads`, `Recycle Bin`, `hiberfil.sys`, `C:\Windows.old`. `Downloads` and `docker_data.vhdx` are intentionally refused from bulk deletion.
    * **Tier 3 (`Tier3_ProtectedInfo`):** Never deleted (`protectedPaths`, `OneDrive*`, `.cache\codebase-memory-mcp`, `.ollama`, `.cache\huggingface`).
-4. **No UAC bypasses:** Actions requiring Administrator rights (`hosts` edits, Defender exclusions, service changes, `pnputil /delete-driver`, machine-wide MSIs) are surfaced clearly as exact copy-paste Admin PowerShell commands with backups (`hosts.bak`).
+4. **No UAC bypasses (One-Click Native UAC Bridge):** Actions requiring Administrator rights (`GetDefenderExclusions`, `CleanHostsDomains`, `DisableService`, `UninstallMsi`, `RemoveDriverInf`, `RemoveAdminPaths`, `ClearWindowsTemp`) run through `Invoke-AdminTasks.ps1` using a **strict 7-task allowlist** (no arbitrary shell injection) and hard blocklists on critical OS services, inbox drivers, and system roots. It previews in dry-run mode first, triggers **one** native Windows UAC **"Yes / No"** dialog (`-Verb RunAs`) on `-Execute`, backs up `hosts` to `hosts.<timestamp>.bak`, and falls back gracefully if UAC is declined.
 
 ---
 
