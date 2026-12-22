@@ -197,6 +197,9 @@ foreach ($t in $rawTasks) {
         'GetDefenderExclusions' {
             $preview = 'Read Windows Defender ExclusionPath, ExclusionProcess, and ExclusionExtension.'
         }
+        'GetPowerRequests' {
+            $preview = 'Run powercfg /requests to list active display, system, and awaymode wake locks.'
+        }
         'CleanHostsDomains' {
             $domains = @($t.Domains | Where-Object { $_ })
             if ($domains.Count -eq 0) {
@@ -293,7 +296,7 @@ foreach ($t in $rawTasks) {
         }
         default {
             $ok = $false
-            $reason = ("Unsupported task Type '{0}'. Allowed: GetDefenderExclusions, CleanHostsDomains, DisableService, UninstallMsi, RemoveDriverInf, RemoveAdminPaths, ClearWindowsTemp." -f $type)
+            $reason = ("Unsupported task Type '{0}'. Allowed: GetDefenderExclusions, GetPowerRequests, CleanHostsDomains, DisableService, UninstallMsi, RemoveDriverInf, RemoveAdminPaths, ClearWindowsTemp." -f $type)
         }
     }
 
@@ -400,6 +403,17 @@ foreach ($vt in $validatedTasks) {
                         ExclusionPath      = @($prefs.ExclusionPath)
                         ExclusionProcess   = @($prefs.ExclusionProcess)
                         ExclusionExtension = @($prefs.ExclusionExtension)
+                    }
+                })
+            }
+            'GetPowerRequests' {
+                $reqOut = (& powercfg.exe /requests 2>&1) -join "`n"
+                [void]$results.Add([PSCustomObject]@{
+                    Type   = $vt.Type
+                    Status = 'Completed'
+                    Detail = 'Read powercfg /requests wake locks.'
+                    Data   = [PSCustomObject]@{
+                        RawOutput = $reqOut.Trim()
                     }
                 })
             }
