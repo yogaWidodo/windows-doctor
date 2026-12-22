@@ -1,10 +1,10 @@
 ---
 name: windows-tune
 description: >-
-  Audit and tune Windows 10/11 startup apps, power plans, uptime, display refresh
-  rates, gaming settings, WSL2 memory limits, SSD settings, and browser overhead.
-  Use when a PC feels sluggish at boot, runs high on RAM, stutters in games, or
-  the user wants safe performance tuning without risky registry hacks.
+  Optimize Windows 10/11 performance without risky debloater hacks. Audit and
+  reversibly disable startup apps (StartupApproved + orphan cleanup), fix 60 Hz
+  refresh-rate caps, tune power plans, Fast Startup/uptime, gaming capture,
+  WSL2 .wslconfig RAM limits, SSD TRIM, and multi-browser memory overhead.
 license: MIT
 ---
 

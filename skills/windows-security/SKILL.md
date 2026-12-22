@@ -1,11 +1,10 @@
 ---
 name: windows-security
 description: >-
-  Run a read-only defensive security audit on a Windows 10/11 host: Defender
-  status and threat history, Firewall/UAC/proxy settings, hosts file integrity,
-  Authenticode signatures on user-path processes, persistence sweep, WMI
-  subscriptions, and non-loopback network listeners. Use when a user asks to
-  check for viruses, malware, suspicious apps, or security issues on their PC.
+  Read-only Windows 10/11 malware, virus, and host security audit. Check
+  Defender status/threats/exclusions, Firewall, UAC, proxy, hosts file hijacks,
+  Authenticode signatures on user-path processes, Run/Task/Service/WMI
+  persistence, and exposed non-loopback listening ports.
 license: MIT
 ---
 

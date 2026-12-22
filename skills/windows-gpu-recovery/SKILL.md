@@ -1,10 +1,9 @@
 ---
 name: windows-gpu-recovery
 description: >-
-  Diagnose Windows black screens after GPU driver updates, driver collisions
-  between Windows Update and vendor updaters, TDR resets (Event ID 4101), and
-  laptop MUX-switch Hybrid/Discrete recovery. Use when a user reports a black
-  screen, flickering, failed Intel/NVIDIA/AMD display update, or GPU error codes.
+  Fix Windows black screens, flickering, failed Intel/NVIDIA/AMD graphics driver
+  updates, DriverStore collisions (0x8024200B / 0xE0000223), TDR resets (Event ID
+  4101), and gaming laptop MUX-switch Hybrid/Optimus vs Discrete GPU recovery.
 license: MIT
 ---
 

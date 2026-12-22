@@ -1,10 +1,10 @@
 ---
 name: windows-doctor
 description: >-
-  Full-system Windows 10/11 health triage and guided troubleshooting. Use when a
-  user says their Windows PC is slow, laggy, stuttering, hot, or running out of
-  space and you need to identify the root bottleneck first before routing to
-  cleanup, tuning, GPU recovery, or security checks.
+  Full-system Windows 10/11 health triage and PC troubleshooting. Diagnose slow,
+  laggy, stuttering, overheating, high-RAM, or 100% disk-usage PCs, inspect
+  TiWorker/updater spikes, and run allowlisted Admin tasks through one native
+  Windows UAC prompt before routing to cleanup, tuning, GPU recovery, or security.
 license: MIT
 ---
 

@@ -1,10 +1,10 @@
 ---
 name: windows-cleanup
 description: >-
-  Measure Windows disk usage quickly without thrashing SSDs and safely reclaim
-  space across developer, browser, shader, and app caches using a 3-tier safety
-  model and dry-run defaults. Use when a drive is low on space or the user asks
-  to clean caches, temp files, Downloads, Docker disks, or old IDE data.
+  Clean Windows C: drive and free up disk space safely with a fast robocopy
+  scanner, 3-tier safety model, and dry-run defaults. Clear npm, pip, uv, yarn,
+  pnpm, Gradle, NuGet, Go, shader (NVIDIA/AMD DXCache), Chrome/Edge/Brave, temp,
+  CrashDumps, and old IDE caches; review Downloads, DriveFS, and Docker WSL2 disks.
 license: MIT
 ---
 
