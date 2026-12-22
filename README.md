@@ -9,6 +9,8 @@ An open-source pack of **5 agent skills and 9 zero-dependency PowerShell 5.1+ to
 
 Designed for **Windows PowerShell 5.1+** and **PowerShell 7+** — no third-party modules, no telemetry, no blind "debloater" registry hacks, and **read-only / dry-run by default**.
 
+![windows-doctor real-world Before vs After benchmark](./assets/before-after.png)
+
 ---
 
 ## Skills & Tools
