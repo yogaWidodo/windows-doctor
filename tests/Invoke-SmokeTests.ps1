@@ -133,6 +133,58 @@ if (-not $SkipLiveRuns) {
             Add-Fail -Label ("Run {0}" -f $r.Name) -Reason ("Invalid JSON output: {0}" -f $_.Exception.Message)
         }
     }
+
+    # 5. Invoke-AdminTasks.ps1 DryRun & safety blocklist checks (never passes -Execute -> no UAC popup)
+    $adminScript = Join-Path $repoRoot 'skills\windows-doctor\scripts\Invoke-AdminTasks.ps1'
+    $adminCases = @(
+        @{
+            Label          = 'AdminTasks valid DryRun batch'
+            JsonPayload    = '[{"Type":"GetDefenderExclusions"},{"Type":"CleanHostsDomains","Domains":["example.invalid"]},{"Type":"RemoveDriverInf","InfNames":["oem999.inf"]},{"Type":"ClearWindowsTemp"}]'
+            ExpectedStatus = 'DryRunReady'
+            ExpectDryRun   = $true
+        },
+        @{
+            Label          = 'AdminTasks blocks WinDefend'
+            JsonPayload    = '[{"Type":"DisableService","ServiceName":"WinDefend"}]'
+            ExpectedStatus = 'ValidationFailed'
+            ExpectDryRun   = $true
+        },
+        @{
+            Label          = 'AdminTasks blocks system roots'
+            JsonPayload    = '[{"Type":"RemoveAdminPaths","Paths":["C:\\Windows","C:\\Program Files"]}]'
+            ExpectedStatus = 'ValidationFailed'
+            ExpectDryRun   = $true
+        },
+        @{
+            Label          = 'AdminTasks blocks non-OEM INF'
+            JsonPayload    = '[{"Type":"RemoveDriverInf","InfNames":["display.inf"]}]'
+            ExpectedStatus = 'ValidationFailed'
+            ExpectDryRun   = $true
+        }
+    )
+    foreach ($ac in $adminCases) {
+        $tmpIn = Join-Path $env:TEMP ("wd-smoke-{0}.json" -f [guid]::NewGuid().ToString('N'))
+        try {
+            [System.IO.File]::WriteAllText($tmpIn, $ac.JsonPayload, [System.Text.Encoding]::ASCII)
+            $rawOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $adminScript -TasksFile $tmpIn -Json 2>&1
+            $exitCode = $LASTEXITCODE
+            $outText = ($rawOut | ForEach-Object { $_.ToString() }) -join "`n"
+            if ($exitCode -ne 0) {
+                Add-Fail -Label $ac.Label -Reason ("Exit code {0}: {1}" -f $exitCode, $outText.Substring(0, [math]::Min(200, $outText.Length)))
+                continue
+            }
+            $parsed = $outText | ConvertFrom-Json
+            if ($parsed.OverallStatus -eq $ac.ExpectedStatus -and $parsed.DryRun -eq $ac.ExpectDryRun) {
+                Add-Pass -Label ("{0} ({1})" -f $ac.Label, $parsed.OverallStatus)
+            } else {
+                Add-Fail -Label $ac.Label -Reason ("Expected OverallStatus={0}, DryRun={1}; got {2}, {3}" -f $ac.ExpectedStatus, $ac.ExpectDryRun, $parsed.OverallStatus, $parsed.DryRun)
+            }
+        } catch {
+            Add-Fail -Label $ac.Label -Reason $_.Exception.Message
+        } finally {
+            if (Test-Path -LiteralPath $tmpIn) { Remove-Item -LiteralPath $tmpIn -Force -ErrorAction SilentlyContinue }
+        }
+    }
 }
 
 Write-Output ''
