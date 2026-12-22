@@ -107,7 +107,9 @@ if (-not $SkipLiveRuns) {
         @{ Name = 'Set-StartupItem.ps1';         Rel = 'skills\windows-tune\scripts\Set-StartupItem.ps1';             Args = @('-Name', 'SmokeTestDummy', '-Action', 'Disable', '-Json');     ExpectDryRun = $true },
         @{ Name = 'Invoke-SystemTuneCheck.ps1';  Rel = 'skills\windows-tune\scripts\Invoke-SystemTuneCheck.ps1';      Args = @('-Json');                                                      ExpectDryRun = $false },
         @{ Name = 'Get-DisplayDiag.ps1';         Rel = 'skills\windows-gpu-recovery\scripts\Get-DisplayDiag.ps1';     Args = @('-Json');                                                      ExpectDryRun = $false },
-        @{ Name = 'Invoke-HostSecurityAudit.ps1';Rel = 'skills\windows-security\scripts\Invoke-HostSecurityAudit.ps1';Args = @('-Json');                                                      ExpectDryRun = $false }
+        @{ Name = 'Invoke-HostSecurityAudit.ps1';Rel = 'skills\windows-security\scripts\Invoke-HostSecurityAudit.ps1';Args = @('-Json');                                                      ExpectDryRun = $false },
+        @{ Name = 'Get-BatteryDiag.ps1';         Rel = 'skills\windows-battery\scripts\Get-BatteryDiag.ps1';          Args = @('-SampleSeconds', '1', '-Json');                               ExpectDryRun = $false },
+        @{ Name = 'Watch-PatientSymptoms.ps1';   Rel = 'skills\windows-doctor\scripts\Watch-PatientSymptoms.ps1';     Args = @('-DurationSeconds', '2', '-IntervalSeconds', '1', '-NoHistory', '-Json'); ExpectDryRun = $false }
     )
 
     foreach ($r in $runs) {
@@ -139,7 +141,7 @@ if (-not $SkipLiveRuns) {
     $adminCases = @(
         @{
             Label          = 'AdminTasks valid DryRun batch'
-            JsonPayload    = '[{"Type":"GetDefenderExclusions"},{"Type":"CleanHostsDomains","Domains":["example.invalid"]},{"Type":"RemoveDriverInf","InfNames":["oem999.inf"]},{"Type":"ClearWindowsTemp"}]'
+            JsonPayload    = '[{"Type":"GetDefenderExclusions"},{"Type":"GetPowerRequests"},{"Type":"CleanHostsDomains","Domains":["example.invalid"]},{"Type":"RemoveDriverInf","InfNames":["oem999.inf"]},{"Type":"ClearWindowsTemp"}]'
             ExpectedStatus = 'DryRunReady'
             ExpectDryRun   = $true
         },
@@ -184,6 +186,34 @@ if (-not $SkipLiveRuns) {
         } finally {
             if (Test-Path -LiteralPath $tmpIn) { Remove-Item -LiteralPath $tmpIn -Force -ErrorAction SilentlyContinue }
         }
+    }
+
+    # 6. New-HealthReportHtml.ps1 live end-to-end check (temp output, -NoHistory)
+    $reportScript = Join-Path $repoRoot 'skills\windows-doctor\scripts\New-HealthReportHtml.ps1'
+    $tmpHtml = Join-Path $env:TEMP ("wd-smoke-report-{0}.html" -f [guid]::NewGuid().ToString('N'))
+    try {
+        $rawOut = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $reportScript -Symptom 'CI smoke check' -ObserveSeconds 2 -IntervalSeconds 1 -OutputPath $tmpHtml -NoHistory -Json 2>&1
+        $exitCode = $LASTEXITCODE
+        $outText = ($rawOut | ForEach-Object { $_.ToString() }) -join "`n"
+        if ($exitCode -ne 0) {
+            Add-Fail -Label 'Run New-HealthReportHtml.ps1' -Reason ("Exit code {0}: {1}" -f $exitCode, $outText.Substring(0, [math]::Min(200, $outText.Length)))
+        } else {
+            $parsed = $outText | ConvertFrom-Json
+            $htmlOk = $false
+            if (Test-Path -LiteralPath $tmpHtml) {
+                $htmlBody = Get-Content -LiteralPath $tmpHtml -Raw
+                $htmlOk = ($htmlBody -match '<!DOCTYPE html>' -and $htmlBody -match 'windows-doctor')
+            }
+            if ($parsed.HealthScore -ge 0 -and $parsed.HealthScore -le 100 -and $htmlOk) {
+                Add-Pass -Label ("Run New-HealthReportHtml.ps1 (score={0}, HTML verified)" -f $parsed.HealthScore)
+            } else {
+                Add-Fail -Label 'Run New-HealthReportHtml.ps1' -Reason ("Invalid score ({0}) or HTML output missing." -f $parsed.HealthScore)
+            }
+        }
+    } catch {
+        Add-Fail -Label 'Run New-HealthReportHtml.ps1' -Reason $_.Exception.Message
+    } finally {
+        if (Test-Path -LiteralPath $tmpHtml) { Remove-Item -LiteralPath $tmpHtml -Force -ErrorAction SilentlyContinue }
     }
 }
 
