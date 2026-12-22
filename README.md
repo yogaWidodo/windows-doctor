@@ -1,6 +1,11 @@
 # Windows Doctor
 
-An open-source pack of **5 agent skills and 9 zero-dependency PowerShell 5.1+ tools** for diagnosing lag, reclaiming disk space safely, tuning Windows 10/11 performance, recovering black-screen GPU driver collisions on MUX-switch laptops, and running defensive host security audits.
+[![Smoke Tests](https://github.com/yogaWidodo/windows-doctor/actions/workflows/smoke-tests.yml/badge.svg)](https://github.com/yogaWidodo/windows-doctor/actions/workflows/smoke-tests.yml)
+[![Release](https://img.shields.io/github/v/release/yogaWidodo/windows-doctor)](https://github.com/yogaWidodo/windows-doctor/releases)
+[![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue?logo=powershell)](https://learn.microsoft.com/powershell/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+
+An open-source pack of **5 agent skills and 9 zero-dependency PowerShell 5.1+ tools** to **clean Windows C: drive caches safely**, **fix slow/laggy Windows 10/11 PCs**, **tune startup apps, gaming, and WSL2 memory**, **recover black screens after GPU driver updates**, and **audit Windows host security**.
 
 Designed for **Windows PowerShell 5.1+** and **PowerShell 7+** — no third-party modules, no telemetry, no blind "debloater" registry hacks, and **read-only / dry-run by default**.
 
@@ -17,6 +22,60 @@ Designed for **Windows PowerShell 5.1+** and **PowerShell 7+** — no third-part
 | **`windows-security`** | Defensive host audit: Defender status/history, Firewall/UAC/proxy, `hosts` integrity, user-path Authenticode signatures, persistence sweep, WMI consumers, and listening ports | `scripts/Invoke-HostSecurityAudit.ps1` | Read-only |
 
 Every script accepts `-Json` for machine-readable output (`ConvertTo-Json -Depth 6`) and human-readable formatted tables by default.
+
+---
+
+## Real-World Before vs After Benchmark
+
+Measured on an anonymized **Windows 11 Home laptop (16 GB RAM, 512 GB NVMe SSD, dual-GPU MUX switch)** using this exact skill pack:
+
+| Metric | Before | After | Change |
+| :--- | :--- | :--- | :--- |
+| **`C:` Free Space** | `20.66 GB` (`4.4%`) | **`110.86 GB` (`23.4%`)** | **`+90.20 GB` recovered** |
+| **Disk Active Time / Queue** | `232-326%` (queue `3`) | **`0-16%`** (queue `0`) | Saturated SSD -> idle |
+| **Hard Page Faults/sec** | `3,818-53,534/s` | **`1,489/s`** (fresh boot) | Heavy thrashing stopped |
+| **RAM Used** | `13.29 GB` (`84.5%`) | **`10.71 GB` (`68.1%`)** | **`-2.58 GB` (`-16.4 pts`)** |
+| **Commit Charge** | `18.2-18.9 GB` | **`14.5 GB`** | **`-4+ GB`** |
+| **Uptime** | `10d 21h` | **`0d 0h 3m`** | Cleared via full Restart |
+| **Competing iGPU Drivers** | `2` (`32.0.101.7095` + `31.0.101.3251`) | **`1`** OEM-validated | Hybrid mode restored (`OK`) |
+| **Exposed Local Port `53`** | `1` listener (`0.0.0.0:53`) | **`0` listeners** | Disabled via 1-click UAC |
+| **Stale `hosts` Block Lines** | `4` activation-block entries | **`0` entries** | Backed up & cleaned |
+| **Defender Exclusions Audit** | Blocked (non-admin) | **Read in `6s`** via UAC bridge | `0` suspicious exclusions |
+
+<details>
+<summary><strong>Space reclaimed breakdown (how 90+ GB was safely freed)</strong></summary>
+
+* Docker WSL2 `docker_data.vhdx` (explicitly confirmed full wipe): **`24.20 GB`**
+* Chrome caches (`Cache`/`Code Cache`, `Service Worker\CacheStorage`, `OptGuideOnDeviceModel`; logins & bookmarks preserved): **`~12.13 GB`**
+* `npm-cache`: **`8.95 GB`**
+* `Google\DriveFS\*\content_cache` (confirmed synced & closed): **`7.98 GB`**
+* `pip\Cache`: **`7.47 GB`**
+* `Downloads` (user-reviewed, keeping selected file): **`6.30 GB`**
+* `NVIDIA\DXCache`: **`6.11 GB`**
+* `.gradle\caches` & `.tmp`: **`6.05 GB`**
+* Old `AndroidStudio*` caches (kept newest): **`3.99 GB`**
+* `uv\cache` (`0.43 GB`), unlocked `User Temp` (`0.31 GB`), `CrashDumps` (`0.12 GB`), `chromeTemp` (`0.07 GB`): **`0.93 GB`**
+
+</details>
+
+---
+
+## Common Problems Solved (FAQ)
+
+### How do I clean my Windows C: drive safely without deleting important files?
+Run `windows-cleanup` (`Measure-DiskFootprint.ps1` followed by `Clear-SafeCaches.ps1`). It uses fast `robocopy /L` sizing so it never thrashes a saturated SSD, separates caches into **3 safety tiers**, runs **dry-run by default**, and preserves browser logins, cookies, bookmarks, history, and extensions.
+
+### Why is my Windows 11 PC laggy or hitting 100% disk usage?
+Run `windows-doctor` (`Invoke-SystemTriage.ps1`). Unlike `Get-Process`, it queries `Win32_PerfFormattedData_PerfProc_Process` to expose elevated/system bottlenecks (`TiWorker`, `System`, updaters, `OneDrive.Sync.Service`), low SSD headroom (`< 10%`), memory thrashing (`PagesInputPersec`), and firmware throttling (`Event ID 37`).
+
+### How do I clear npm, pip, Gradle, NuGet, shader, and Docker caches on Windows?
+`Clear-SafeCaches.ps1 -Targets Tier1` previews all safe developer and GPU shader caches (`npm`, `yarn`, `pnpm`, `pip`, `uv`, `NuGet`, `.gradle\caches`, `go-build`, `NVIDIA`/`AMD` DXCache, browser caches). Docker `docker_data.vhdx` is intentionally kept out of bulk tiers so you choose between pruning unused images and wiping volumes.
+
+### How do I fix a black screen after updating Intel or AMD graphics drivers on a laptop?
+Run `windows-gpu-recovery` (`Get-DisplayDiag.ps1`). On dual-GPU MUX-switch laptops, generic driver updaters often collide with Windows Update (`0x8024200B`) or get interrupted during shutdown (`setupapi.dev.log` `0xE0000223`). Switch BIOS to Discrete mode, remove duplicate `oemXX.inf` packages via `Invoke-AdminTasks.ps1` (`RemoveDriverInf`), return to Hybrid mode, and install the OEM-validated iGPU driver.
+
+### How do I check for malware, suspicious ports, or Defender exclusions on Windows?
+Run `windows-security` (`Invoke-HostSecurityAudit.ps1`) for a read-only audit covering Defender status, threat history, Firewall/UAC/proxy, `hosts` integrity, Authenticode signatures on processes in `AppData`/`Temp`/`ProgramData`, persistence entries, WMI consumers, and non-loopback TCP listeners. Use `Invoke-AdminTasks.ps1` with `GetDefenderExclusions` to inspect exclusions via one native Windows UAC prompt.
 
 ---
 
