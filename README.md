@@ -37,7 +37,7 @@ Every script accepts `-Json` for machine-readable output (`ConvertTo-Json -Depth
 ### Option 1: Agent Skills CLI (Antigravity, Claude Code, Cursor, Codex, Gemini CLI)
 
 ```powershell
-npx skills add <your-username>/windows-doctor
+npx skills add yogaWidodo/windows-doctor
 ```
 
 ### Option 2: Antigravity Plugin or Global Skills
@@ -46,7 +46,7 @@ Clone into your global Antigravity plugin or skills directory:
 
 ```powershell
 # As a single plugin bundle:
-git clone https://github.com/<your-username>/windows-doctor.git "$HOME\.gemini\config\plugins\windows-doctor"
+git clone https://github.com/yogaWidodo/windows-doctor.git "$HOME\.gemini\config\plugins\windows-doctor"
 
 # Or copy individual skills directly into global skills:
 Copy-Item -Recurse .\skills\* "$HOME\.gemini\config\skills\"

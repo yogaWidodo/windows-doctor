@@ -3,5 +3,7 @@
   "displayName": "Windows Doctor",
   "version": "1.0.0",
   "description": "5 open-source Windows 10/11 skills and PowerShell tools to diagnose lag, reclaim disk space safely, tune startup/power/gaming/WSL performance, recover black-screen GPU driver collisions, and audit host security.",
+  "homepage": "https://github.com/yogaWidodo/windows-doctor",
+  "repository": "https://github.com/yogaWidodo/windows-doctor",
   "license": "MIT"
 }
